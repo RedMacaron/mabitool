@@ -1,0 +1,90 @@
+<pages:Page x:Class="MabiTool.UI.Pages.DxvkPage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:ui="clr-namespace:MabiTool.UI"
+            xmlns:pages="clr-namespace:MabiTool.UI.Pages"
+            Title="DXVK 최적화" IconKind="cpu" Description="게임 그래픽을 Vulkan으로 처리하는 DXVK를 최신으로 유지합니다.">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="26,24,26,28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+
+            <!-- 현재 상태 -->
+            <ContentControl Style="{StaticResource Card}">
+                <StackPanel>
+                    <ui:StatusBadge x:Name="StateBadge" IsPlain="True" FontSize="17" FontWeight="Bold" Margin="0,2,0,20" />
+                    <Border Style="{StaticResource Tile}" Height="140" Margin="0,0,0,16">
+                        <Grid Width="130" Height="104">
+                            <ui:Icon Kind="cpu" Width="92" Height="92" Foreground="{DynamicResource AccentTextBrush}" />
+                            <ui:Icon Kind="sparkles" IsFilled="True" Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Top" Foreground="#F5B45C" />
+                        </Grid>
+                    </Border>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition Height="12" />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <HeaderedContentControl x:Name="InstalledTile" Header="설치된 버전" Style="{StaticResource FactTile}" />
+                        <HeaderedContentControl x:Name="LatestTile" Grid.Column="2" Header="최신 버전" Style="{StaticResource FactTile}" />
+                        <HeaderedContentControl x:Name="UsageTile" Grid.Row="2" Header="게임에서 사용" Style="{StaticResource FactTile}" />
+                        <HeaderedContentControl x:Name="ResultTile" Grid.Row="2" Grid.Column="2" Header="확인 결과" Style="{StaticResource FactTile}" />
+                    </Grid>
+                    <Button x:Name="UpdateButton" Content="최신으로 업데이트" ui:Ui.Icon="sparkles" ui:Ui.IconFilled="True" Height="44" Margin="0,20,0,11"
+                            Style="{StaticResource PrimaryButton}" Click="Update_Click" />
+                    <Button x:Name="CheckButton" Content="새 버전 확인" ui:Ui.Icon="refresh-cw" Height="42" Click="Refresh_Click" />
+                </StackPanel>
+            </ContentControl>
+
+            <!-- 자동 업데이트와 버전 고르기 -->
+            <ContentControl Grid.Column="2" Style="{StaticResource Card}">
+                <StackPanel>
+                    <Border Style="{StaticResource Tile}" Padding="20,16" Margin="0,0,0,16">
+                        <DockPanel>
+                            <CheckBox x:Name="AutoToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="14,0,0,0" Click="Auto_Click" AutomationProperties.Name="자동 업데이트" />
+                            <StackPanel>
+                                <TextBlock Text="자동 업데이트" Style="{StaticResource Heading}" />
+                                <TextBlock Text="게임이 꺼져 있으면 새 버전을 자동으로 적용합니다." Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" Padding="20,18" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="다른 버전으로 바꾸기" Style="{StaticResource Heading}" Margin="0,0,0,12" />
+                            <DockPanel>
+                                <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="적용" Margin="10,0,0,0" MinWidth="76" Click="Apply_Click" />
+                                <ComboBox x:Name="Versions" />
+                            </DockPanel>
+                            <TextBlock Text="최신 버전에서 문제가 생겼을 때 예전 버전으로 되돌릴 수 있습니다. 이때는 자동 업데이트를 꺼 두세요." Style="{StaticResource Hint}" Margin="0,10,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" Padding="20,18">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <ui:Icon Kind="lightbulb" Width="21" Height="21" Margin="0,0,7,0" Foreground="{DynamicResource WarningBrush}" />
+                                <TextBlock Text="DXVK란?" Style="{StaticResource Heading}" />
+                            </StackPanel>
+                            <TextBlock TextWrapping="Wrap" LineHeight="23" Text="마비노기의 DirectX 9 그래픽을 Vulkan으로 바꿔 처리하는 프로그램입니다." />
+                            <DockPanel Margin="0,12,0,0">
+                                <Image DockPanel.Dock="Right" Source="/MabiTool;component/Assets/Mascot/laptop.png" Height="100" Margin="10,0,0,0" VerticalAlignment="Bottom"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="※ 게임 옵션에서 Vulkan을 켜야 실제로 쓰입니다." />
+                                    <TextBlock Style="{StaticResource Hint}" Text="※ 공식 GitHub에서 받아 SHA-256을 확인하고 d3d9_dxvk.dll만 바꿉니다. 이전 파일은 백업합니다." />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ContentControl>
+        </Grid>
+    </ScrollViewer>
+</pages:Page>

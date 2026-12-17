@@ -1,0 +1,78 @@
+<pages:Page x:Class="MabiTool.UI.Pages.BlackboxPage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:ui="clr-namespace:MabiTool.UI"
+            xmlns:pages="clr-namespace:MabiTool.UI.Pages"
+            Title="블랙박스" IconKind="video">
+    <pages:Page.HeaderActions>
+        <Button x:Name="RecordButton" Height="40" ui:Ui.Icon="circle" ui:Ui.IconFilled="True" Content="녹화 시작" Click="Record_Click" />
+    </pages:Page.HeaderActions>
+    <ContentControl Style="{StaticResource Card}" Padding="22,22,22,20" Margin="26,24,26,28">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 화면 -->
+            <Border CornerRadius="12" Background="Black">
+                <Grid x:Name="PlayerArea" Background="Transparent" SizeChanged="Player_SizeChanged" MouseEnter="Player_Hover" MouseLeave="Player_Hover">
+                    <ui:RingPlayer x:Name="Player" />
+                    <TextBlock x:Name="EmptyText" Foreground="#B5B5B5" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" LineHeight="24"
+                               Text="아직 녹화된 영상이 없습니다.&#10;오른쪽 위의 [녹화 시작]을 눌러 두면 마비노기가 실행될 때 자동으로 시작합니다." />
+                    <Grid x:Name="Overlay" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="Player_Click">
+                        <Grid x:Name="OverlayButton" Width="76" Height="76" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse Fill="#8C2A2A2A" />
+                            <ui:Icon x:Name="OverlayIcon" Kind="play" IsFilled="True" Width="34" Height="34" Foreground="White" />
+                        </Grid>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,8" CornerRadius="8" Padding="10,6" Background="#B8202020">
+                            <TextBlock x:Name="PositionText" Foreground="White" FontSize="13.5" />
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <ui:Timeline x:Name="Timeline" Grid.Row="1" Margin="0,14,0,0"
+                         ToolTipService.InitialShowDelay="1200" ToolTip="눌러서 이동 · 휠로 확대 · Shift+휠이나 오른쪽 버튼으로 끌어 좌우 이동 · 구간의 양 끝은 끌어서 조절" />
+
+            <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button Content="-1분" Tag="-60" Padding="12,0" Click="Step_Click" />
+                    <Button Content="-10초" Tag="-10" Padding="12,0" Margin="8,0" Click="Step_Click" />
+                    <Button x:Name="PlayButton" Content="재생" ui:Ui.Icon="play" ui:Ui.IconFilled="True" MinWidth="104" Click="Play_Click" ToolTip="Space" />
+                    <Button Content="+10초" Tag="10" Padding="12,0" Margin="8,0" Click="Step_Click" />
+                    <Button Content="+1분" Tag="60" Padding="12,0" Click="Step_Click" />
+                    <Button Content="최신" Padding="12,0" Margin="8,0" Click="Latest_Click" ToolTip="방금 녹화된 부분으로 이동" />
+                    <ComboBox x:Name="SpeedBox" SelectedIndex="0" Width="84" SelectionChanged="Speed_Changed" ToolTip="1배속이 아니면 소리를 끕니다">
+                        <ComboBoxItem Content="1배속" Tag="1" />
+                        <ComboBoxItem Content="2배속" Tag="2" />
+                        <ComboBoxItem Content="4배속" Tag="4" />
+                    </ComboBox>
+                    <ComboBox x:Name="ViewBox" SelectedIndex="0" Width="84" Margin="8,0,0,0" SelectionChanged="View_Changed" ToolTip="타임라인에 보일 길이">
+                        <ComboBoxItem Content="전체" Tag="0" />
+                        <ComboBoxItem Content="1분" Tag="1" />
+                        <ComboBoxItem Content="5분" Tag="5" />
+                        <ComboBoxItem Content="30분" Tag="30" />
+                    </ComboBox>
+                </StackPanel>
+                <TextBlock x:Name="SelectionText" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="14,0,0,0" FontSize="13.5" TextTrimming="CharacterEllipsis"
+                           Text="저장할 구간을 선택한 후 [구간 저장]" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource MutedBrush}" />
+            </DockPanel>
+
+            <DockPanel Grid.Row="3" Margin="0,11,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="SaveButton" Content="구간 저장" ui:Ui.Icon="sparkles" ui:Ui.IconFilled="True" Click="Save_Click" IsEnabled="False" Style="{StaticResource PrimaryButton}" />
+                    <Button x:Name="QuickSaveButton" ui:Ui.Icon="zap" Click="QuickSave_Click" Margin="10,0" Style="{StaticResource SoftButton}" ToolTip="단축키: Ctrl+Shift+F10" />
+                    <Button Content="클립 폴더" ui:Ui.Icon="folder" Click="OpenClips_Click" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="여기부터 (I)" Padding="12,0" Click="MarkStart_Click" />
+                    <Button Content="여기까지 (O)" Padding="12,0" Margin="8,0" Click="MarkEnd_Click" />
+                    <Button Content="선택 해제" Padding="12,0" Click="ClearSelection_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Grid>
+    </ContentControl>
+</pages:Page>

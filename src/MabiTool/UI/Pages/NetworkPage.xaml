@@ -1,0 +1,92 @@
+<pages:Page x:Class="MabiTool.UI.Pages.NetworkPage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:ui="clr-namespace:MabiTool.UI"
+            xmlns:pages="clr-namespace:MabiTool.UI.Pages"
+            Title="패스트핑" IconKind="zap" Description="네트워크 응답 속도 최적화 · TCP 지연 시간 최소화">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="26,24,26,28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+
+            <!-- 적용 상태 -->
+            <ContentControl Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,18">
+                        <CheckBox x:Name="Toggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="Toggle_Click" AutomationProperties.Name="패스트핑"
+                                  ToolTip="관리자 권한을 요청하고 인터넷이 몇 초 끊깁니다." />
+                        <ui:StatusBadge x:Name="StateBadge" IsPlain="True" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Border Style="{StaticResource Tile}" Height="140" Margin="0,0,0,16">
+                        <Grid Width="170" Height="104">
+                            <ui:Icon Kind="activity" Width="92" Height="92" HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{DynamicResource AccentLineBrush}" />
+                            <ui:Icon Kind="gauge" Width="72" Height="72" HorizontalAlignment="Right" VerticalAlignment="Bottom" Foreground="{DynamicResource AccentTextBrush}" />
+                            <ui:Icon Kind="sparkles" IsFilled="True" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,22,0" Foreground="#F5B45C" />
+                        </Grid>
+                    </Border>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition Height="12" />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <HeaderedContentControl x:Name="AdapterTile" Header="네트워크 어댑터" Style="{StaticResource FactTile}" />
+                        <HeaderedContentControl x:Name="AckTile" Grid.Column="2" Header="TcpAckFrequency" Style="{StaticResource FactTile}" />
+                        <HeaderedContentControl x:Name="NoDelayTile" Grid.Row="2" Header="TCPNoDelay" Style="{StaticResource FactTile}" />
+                        <HeaderedContentControl x:Name="StateTile" Grid.Row="2" Grid.Column="2" Header="상태" Style="{StaticResource FactTile}" />
+                    </Grid>
+                    <Button x:Name="OnButton" Content="패스트핑 적용" ui:Ui.Icon="zap" Height="44" Margin="0,20,0,0" Style="{StaticResource PrimaryButton}" Click="On_Click" />
+                    <Button x:Name="OffButton" Content="Windows 기본값으로" ui:Ui.Icon="undo-2" Height="42" Margin="0,11" Click="Off_Click" />
+                    <Button Content="새로고침" ui:Ui.Icon="refresh-cw" Height="42" Click="Refresh_Click" />
+                </StackPanel>
+            </ContentControl>
+
+            <!-- 핑과 설명 -->
+            <ContentControl Grid.Column="2" Style="{StaticResource Card}">
+                <StackPanel>
+                    <Border Style="{StaticResource Tile}" Padding="20,18" Margin="0,0,0,18">
+                        <StackPanel>
+                            <TextBlock Text="실시간 네트워크 Ping" Style="{StaticResource Heading}" />
+                            <DockPanel Margin="0,8,0,0" Height="76">
+                                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center" MinWidth="130">
+                                    <TextBlock x:Name="PingText" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}">
+                                        <Run x:Name="PingValue" Text="–" FontSize="38" /><Run Text=" ms" FontSize="22" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <ui:PingGraph x:Name="Graph" Margin="16,8,0,8" />
+                            </DockPanel>
+                            <TextBlock Margin="0,6,0,0"><Run Text="상태: " /><Run x:Name="PingState" FontWeight="SemiBold" Text="재는 중…" /></TextBlock>
+                            <TextBlock x:Name="PingTarget" Style="{StaticResource Hint}" Margin="0,5,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" Padding="20,18">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <ui:Icon Kind="lightbulb" Width="21" Height="21" Margin="0,0,7,0" Foreground="{DynamicResource WarningBrush}" />
+                                <TextBlock Text="패스트핑이란?" Style="{StaticResource Heading}" />
+                            </StackPanel>
+                            <TextBlock TextWrapping="Wrap" LineHeight="23"
+                                       Text="TCP 응답 확인(ACK)을 모아 보내지 않고 바로 보내서 게임의 반응을 빠르게 합니다. 회선 자체의 핑은 바뀌지 않으므로 위의 숫자는 그대로입니다." />
+                            <DockPanel Margin="0,12,0,0">
+                                <Image DockPanel.Dock="Right" Source="/MabiTool;component/Assets/Mascot/laptop.png" Height="104" Margin="10,0,0,0" VerticalAlignment="Bottom"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="※ 적용할 때 네트워크 어댑터를 다시 시작하므로 인터넷이 몇 초 동안 끊깁니다. 게임을 끈 상태에서만 바꿀 수 있습니다." />
+                                    <TextBlock Style="{StaticResource Hint}" Text="※ 연결이 돌아오지 않으면 이전 값으로 자동 복구합니다. [Windows 기본값으로]를 눌러 직접 되돌릴 수도 있습니다." />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ContentControl>
+        </Grid>
+    </ScrollViewer>
+</pages:Page>
