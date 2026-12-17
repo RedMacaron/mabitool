@@ -57,11 +57,22 @@ public sealed partial class RingStore
         lock (_gate) return _audio.FindLast(c => c.Session == session && c.Start <= time && time < c.End);
     }
 
-    internal void AddVideo(string temporaryPath, long session, long start, long end)
+    internal void AddVideo(ChunkBuffer content, long session, long start, long end)
     {
         var path = Path.Combine(Directory, $"v_{session}_{start}_{end}.mp4");
-        File.Move(temporaryPath, path);
-        var chunk = new RingChunk(path, session, start, end, new FileInfo(path).Length);
+        var temporary = Path.Combine(Directory, $"{Guid.NewGuid():N}.part.mp4");
+        try
+        {
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 0))
+                file.Write(content.GetBuffer().AsSpan(0, (int)content.Length));
+            File.Move(temporary, path);
+        }
+        catch
+        {
+            try { File.Delete(temporary); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
+        var chunk = new RingChunk(path, session, start, end, content.Length);
         lock (_gate)
         {
             // 조각은 각자 다른 스레드에서 완성되므로 순서가 뒤바뀔 수 있다.

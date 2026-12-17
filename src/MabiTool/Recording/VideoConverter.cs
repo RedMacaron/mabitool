@@ -8,7 +8,8 @@ namespace MabiTool.Recording;
 /// <summary>캡처한 BGRA 텍스처를 GPU에서 NV12로 변환하고 인코더에 넘길 샘플을 만든다.</summary>
 internal sealed class VideoConverter : IDisposable
 {
-    private const int MaxPendingSamples = 16;
+    // 인코더가 막힌 동안 쌓아 둘 수 있는 양(60fps에서 약 0.9초). 실제로 쌓일 때만 메모리를 차지한다.
+    private const int MaxPendingSamples = 56;
     private static readonly Guid SampleAllocatorBindFlags = new("eacf97ad-065c-4408-bee3-fdcbfd128be2"); // MF_SA_D3D11_BINDFLAGS
 
     private readonly ID3D11VideoDevice _videoDevice;

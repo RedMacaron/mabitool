@@ -3,25 +3,39 @@ using Vortice.MediaFoundation;
 
 namespace MabiTool.Recording;
 
-/// <summary>하드웨어 인코더로 영상만 담은 MP4 조각 하나를 쓴다.</summary>
+/// <summary>조각 하나가 담기는 메모리. Media Foundation이 다 쓰면 스트림을 닫지만, 내용을 파일로 옮기고 다음 조각에 다시 써야 하므로 닫히지 않는다.</summary>
+internal sealed class ChunkBuffer(int capacity) : MemoryStream(capacity)
+{
+    protected override void Dispose(bool disposing) { }
+}
+
+/// <summary>
+/// 하드웨어 인코더로 영상만 담은 MP4 조각 하나를 만든다.
+/// 메모리에서 완성한 뒤 파일로 한 번에 쓰므로 디스크가 느려져도 인코딩이 기다리지 않는다.
+/// </summary>
 internal sealed class ChunkWriter : IDisposable
 {
+    private readonly MFByteStream _bytes;
     private readonly IMFSinkWriter _writer;
     private readonly int _stream;
 
-    public string TemporaryPath { get; }
+    /// <summary>완성된 조각이 담기는 곳. 다 쓰면 다음 조각에 다시 쓸 수 있다.</summary>
+    public ChunkBuffer Buffer { get; }
     /// <summary>세션 시작을 0으로 하는 첫 프레임 시각(100ns). 아직 없으면 -1.</summary>
     public long Start { get; private set; } = -1;
     public long End { get; private set; }
 
-    public ChunkWriter(string directory, VideoFormat format, IMFDXGIDeviceManager manager)
+    public ChunkWriter(ChunkBuffer buffer, VideoFormat format, IMFDXGIDeviceManager manager)
     {
-        TemporaryPath = Path.Combine(directory, $"{Guid.NewGuid():N}.part.mp4");
-        using var attributes = MediaFactory.MFCreateAttributes(3);
+        Buffer = buffer;
+        buffer.SetLength(0);
+        _bytes = new MFByteStream(buffer, true);
+        using var attributes = MediaFactory.MFCreateAttributes(4);
+        attributes.Set(TranscodeAttributeKeys.TranscodeContainertype, TranscodeContainerTypeGuids.Mpeg4);
         attributes.Set(SinkWriterAttributeKeys.ReadwriteEnableHardwareTransforms, 1u);
         attributes.Set(SinkWriterAttributeKeys.DisableThrottling, 1u);
         attributes.Set(SinkWriterAttributeKeys.D3DManager, manager);
-        _writer = MediaFactory.MFCreateSinkWriterFromURL(TemporaryPath, null!, attributes);
+        _writer = MediaFactory.MFCreateSinkWriterFromURL(null!, _bytes, attributes);
         try
         {
             using var output = MediaTypes.Encoded(format);
@@ -38,7 +52,7 @@ internal sealed class ChunkWriter : IDisposable
         }
         catch
         {
-            Discard();
+            Dispose();
             throw;
         }
     }
@@ -52,24 +66,17 @@ internal sealed class ChunkWriter : IDisposable
         End = time + duration;
     }
 
-    /// <summary>파일을 완성한다. 프레임이 하나도 없으면 파일을 지우고 false.</summary>
+    /// <summary>조각을 완성해 <see cref="Buffer"/>에 담는다. 프레임이 하나도 없으면 false.</summary>
     public bool Complete()
     {
-        if (Start < 0)
-        {
-            Discard();
-            return false;
-        }
-        _writer.Finalize();
+        if (Start >= 0) _writer.Finalize();
         Dispose();
-        return true;
+        return Start >= 0;
     }
 
-    public void Discard()
+    public void Dispose()
     {
-        Dispose();
-        File.Delete(TemporaryPath);
+        _writer.Dispose();
+        _bytes.Dispose();
     }
-
-    public void Dispose() => _writer.Dispose();
 }

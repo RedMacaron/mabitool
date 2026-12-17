@@ -19,14 +19,12 @@ internal enum SessionEnd { None, Stopped, WindowClosed, Resized, Faulted }
 /// </summary>
 internal sealed partial class RecordingSession : IDisposable
 {
-    private static readonly long ChunkLength = TimeSpan.FromSeconds(10).Ticks;
-    private static readonly long PrepareAhead = TimeSpan.FromSeconds(3).Ticks;
     private static readonly long GeometryInterval = TimeSpan.FromMilliseconds(250).Ticks;
     private static readonly long ResizeDelay = TimeSpan.FromSeconds(1).Ticks;
     /// <summary>이만큼까지 밀린 것은 쌓아 둔 화면으로 따라잡고, 넘으면 건너뛴다.</summary>
     private static readonly long CatchUpLimit = TimeSpan.FromMilliseconds(500).Ticks;
     private static readonly long StallNotice = TimeSpan.FromMilliseconds(50).Ticks;
-    private const int QueuedFrames = 10;
+    private const int QueuedFrames = 4;
 
     private readonly GameWindow _window;
     private readonly RingStore _ring;
@@ -34,16 +32,12 @@ internal sealed partial class RecordingSession : IDisposable
     private readonly VideoFormat _format;
     private readonly ManualResetEvent _stop = new(false);
     private readonly Thread _thread;
-    private readonly Lock _flushGate = new();
-    private readonly List<Task> _finishing = [];
-    private TaskCompletionSource? _flush;
-    private bool _ended;
+    private volatile ChunkPipeline? _chunks;
 
     public SessionEnd End { get; private set; }
     public Exception? Error { get; private set; }
     public string? AudioError => _audio?.Error;
     public long DroppedFrames { get; private set; }
-    public long EncodedFrames { get; private set; }
     public string Resolution => $"{_format.Width}×{_format.Height}";
     public int Fps => _format.Fps;
     public string Description => $"{_format.Width}×{_format.Height} {_format.Fps}fps";
@@ -67,15 +61,7 @@ internal sealed partial class RecordingSession : IDisposable
     }
 
     /// <summary>지금까지 찍힌 부분을 완성된 조각으로 만든다. 녹화는 끊기지 않는다.</summary>
-    public Task FlushAsync()
-    {
-        lock (_flushGate)
-        {
-            if (_ended) return Task.CompletedTask;
-            _flush ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            return _flush.Task;
-        }
-    }
+    public Task FlushAsync() => _chunks?.FlushAsync() ?? Task.CompletedTask;
 
     private void Run()
     {
@@ -88,15 +74,6 @@ internal sealed partial class RecordingSession : IDisposable
             Error = e;
             End = SessionEnd.Faulted;
             Log.Error("녹화", e);
-        }
-        finally
-        {
-            Task.WaitAll([.. _finishing]);
-            lock (_flushGate)
-            {
-                _ended = true;
-                _flush?.TrySetResult();
-            }
         }
     }
 
@@ -129,8 +106,7 @@ internal sealed partial class RecordingSession : IDisposable
             if (sender.TryGetNextFrame() is { } frame) arrived.Add(frame, ProcessAudioCapture.Now);
         };
 
-        var writer = new ChunkWriter(_ring.Directory, _format, manager);
-        Task<ChunkWriter>? preparing = null;
+        var chunks = _chunks = new ChunkPipeline(_ring, _format, manager);
         Direct3D11CaptureFrame? current = null;
         ID3D11Texture2D? texture = null;
         try
@@ -140,17 +116,13 @@ internal sealed partial class RecordingSession : IDisposable
             {
                 if (_stop.WaitOne(5)) return SessionEnd.Stopped;
                 if (closed || !CaptureInterop.WindowExists(_window.Handle)) return SessionEnd.WindowClosed;
-                lock (_flushGate) // 아직 찍힌 것이 없으니 기다리게 하지 않는다.
-                {
-                    _flush?.TrySetResult();
-                    _flush = null;
-                }
             }
             texture = CaptureInterop.GetTexture(current.Surface);
 
             var origin = ProcessAudioCapture.Now;
             arrived.Origin = origin;
             var session = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            chunks.Start(session);
             _audio = new ProcessAudioCapture(_window.ProcessId, _ring, session, origin);
             Log.Write($"녹화 시작: {Description}, GPU {adapter.Description1.Description}");
 
@@ -158,7 +130,7 @@ internal sealed partial class RecordingSession : IDisposable
             WaitHandle[] handles = [_stop, timer];
             var area = _initialArea;
             long nextGeometryCheck = 0, resizedSince = -1;
-            long converting = 0, writing = 0;
+            long converting = 0;
             var stalled = false;
 
             for (long tick = 0; ; tick++)
@@ -177,7 +149,7 @@ internal sealed partial class RecordingSession : IDisposable
                     if (late > StallNotice && !stalled)
                     {
                         stalled = true;
-                        var text = $"녹화가 {late / 1e4:F0}ms 밀려 따라잡음 (조각 {(time - writer.Start) / 1e7:F2}초째, 변환 {converting / 1e4:F0}ms, 쓰기 {writing / 1e4:F0}ms)";
+                        var text = $"녹화가 {late / 1e4:F0}ms 밀려 따라잡음 (변환 {converting / 1e4:F0}ms)";
                         _ = Task.Run(() => Log.Write(text));
                     }
                     if (late > CatchUpLimit) // 너무 오래 멈춘 경우: 밀린 만큼 건너뛰어 실제 시각에 맞춘다.
@@ -221,65 +193,26 @@ internal sealed partial class RecordingSession : IDisposable
                 // 인코더가 밀려 있으면 자리가 날 때까지 기다린다. 그동안의 화면은 쌓인다.
                 while ((sample = converter.Convert(texture, area)) is null
                        && ProcessAudioCapture.Now - origin - time < CatchUpLimit && !_stop.WaitOne(2)) { }
-                var writeStart = ProcessAudioCapture.Now;
-                if (sample is not null)
-                {
-                    using (sample) writer.Write(sample, time, (tick + 1) * TimeSpan.TicksPerSecond / _format.Fps - time);
-                    EncodedFrames++;
-                }
-                else DroppedFrames++;
-                (converting, writing) = (writeStart - convertStart, ProcessAudioCapture.Now - writeStart);
-
-                // 인코더 준비와 파일 마무리는 오래 걸리므로 모두 다른 스레드에서 하고, 여기서는 교체만 한다.
-                bool flush;
-                lock (_flushGate) flush = _flush is not null;
-                var elapsed = time - writer.Start;
-                if (preparing is null && (flush || elapsed >= ChunkLength - PrepareAhead))
-                    preparing = Task.Run(() => new ChunkWriter(_ring.Directory, _format, manager));
-                if (preparing is { IsCompleted: true } && (flush || elapsed >= ChunkLength))
-                {
-                    var finished = writer;
-                    writer = preparing.GetAwaiter().GetResult();
-                    preparing = null;
-                    TaskCompletionSource? waiting;
-                    lock (_flushGate) (waiting, _flush) = (_flush, null);
-                    _finishing.RemoveAll(t => t.IsCompleted);
-                    var previous = _finishing.ToArray();
-                    _finishing.Add(Task.Run(async () =>
-                    {
-                        Complete(finished, session);
-                        await Task.WhenAll(previous);
-                        waiting?.TrySetResult();
-                    }));
-                }
+                converting = ProcessAudioCapture.Now - convertStart;
+                if (sample is null) DroppedFrames++;
+                else chunks.Add(sample, time, (tick + 1) * TimeSpan.TicksPerSecond / _format.Fps - time);
+                if (chunks.Error is { } error) throw new InvalidOperationException($"인코딩 실패: {error.Message}", error);
             }
 
             SessionEnd Finish(SessionEnd reason)
             {
-                Complete(writer, session);
-                Log.Write($"녹화 종료({reason}): {EncodedFrames}프레임, 드롭 {DroppedFrames}");
+                chunks.Dispose();
+                Log.Write($"녹화 종료({reason}): {chunks.Written}프레임, 드롭 {DroppedFrames}");
                 return reason;
             }
         }
         finally
         {
             _audio?.Dispose();
-            try { preparing?.GetAwaiter().GetResult().Discard(); }
-            catch (Exception e) { Log.Warn($"예비 인코더 정리: {e.Message}"); }
-            writer.Dispose();
-            Task.WaitAll([.. _finishing]); // D3D 장치를 놓기 전에 쓰던 파일을 끝낸다.
+            chunks.Dispose(); // D3D 장치를 놓기 전에 쓰던 것을 끝낸다.
             texture?.Dispose();
             current?.Dispose();
         }
-    }
-
-    private void Complete(ChunkWriter writer, long session)
-    {
-        try
-        {
-            if (writer.Complete()) _ring.AddVideo(writer.TemporaryPath, session, writer.Start, writer.End);
-        }
-        catch (Exception e) { Log.Error("녹화 조각 완성", e); }
     }
 
     public bool Wait(int milliseconds) => _thread.Join(milliseconds);

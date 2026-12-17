@@ -76,7 +76,8 @@ Recording/
   RecorderService      게임 창을 기다렸다가 세션을 시작·재시작
   RecordingSession     WGC 캡처 → 고정 fps로 인코딩, 조각 교체
   VideoConverter       BGRA → NV12 (GPU)
-  ChunkWriter          Media Foundation 하드웨어 H.264 → MP4
+  ChunkPipeline        별도 스레드에서 인코더에 넣고 조각 교체
+  ChunkWriter          Media Foundation 하드웨어 H.264 → 메모리 안의 MP4
   ProcessAudioCapture  WASAPI 프로세스 루프백 → PCM 조각
   RingStore            순환 폴더와 한도 관리
   ClipExporter         구간 저장 (영상은 재인코딩하지 않음)
@@ -86,7 +87,8 @@ Recording/
 
 - 조각 이름은 `v_<세션 시작 Unix ms>_<시작>_<끝>.mp4`이고 시작·끝은 100ns 단위다. 별도 색인 파일은 없다.
 - 조각 MP4에는 소리가 없다. 소리는 `a_*.pcm`에 따로 있고 저장할 때 AAC로 합친다. 조각마다 AAC로 나누면 이음매에서 소리가 끊기기 때문이다.
-- 화면은 도착한 시각과 함께 쌓아 두고(`FrameQueue`) 60fps 틱마다 꺼내 쓴다. 조각을 바꾼 직후 인코더가 잠깐 막혀도 0.5초까지는 순서대로 따라잡고, 그런 일이 있으면 로그에 남긴다.
+- 새 인코더에 처음 넣을 때 길게는 0.7초쯤 막히는 일이 있다. 화면을 모으는 스레드와 인코더에 넣는 스레드(`ChunkPipeline`)가 나뉘어 있어 60fps에서 약 0.9초까지는 잃지 않는다. 막히면 로그에 남긴다.
+- 조각은 메모리에서 완성한 뒤 파일로 한 번에 쓰므로 디스크가 몇 초 느려져도 녹화에는 영향이 없다.
 - 다음 조각의 인코더를 미리 만들고 이전 조각은 다른 스레드에서 마무리하므로 조각 사이에 빠지는 프레임이 없다.
 - 게임 프로세스에 주입하거나 메모리를 읽지 않는다.
 
