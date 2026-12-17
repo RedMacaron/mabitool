@@ -33,6 +33,7 @@ internal sealed partial class RecordingSession : IDisposable
     private readonly ManualResetEvent _stop = new(false);
     private readonly Thread _thread;
     private volatile ChunkPipeline? _chunks;
+    private volatile Func<DateTimeOffset>? _clock;
 
     public SessionEnd End { get; private set; }
     public Exception? Error { get; private set; }
@@ -40,6 +41,8 @@ internal sealed partial class RecordingSession : IDisposable
     public long DroppedFrames { get; private set; }
     public string Resolution => $"{_format.Width}×{_format.Height}";
     public int Fps => _format.Fps;
+    /// <summary>녹화된 화면의 시각으로 따진 지금. 녹화 중에 Windows가 시계를 맞춰도 조각의 시각과 어긋나지 않는다.</summary>
+    public DateTimeOffset Now => _clock?.Invoke() ?? DateTimeOffset.UtcNow;
     public string Description => $"{_format.Width}×{_format.Height} {_format.Fps}fps";
 
     private ProcessAudioCapture? _audio;
@@ -122,6 +125,7 @@ internal sealed partial class RecordingSession : IDisposable
             var origin = ProcessAudioCapture.Now;
             arrived.Origin = origin;
             var session = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            _clock = () => DateTimeOffset.FromUnixTimeMilliseconds(session).AddTicks(ProcessAudioCapture.Now - origin);
             chunks.Start(session);
             _audio = new ProcessAudioCapture(_window.ProcessId, _ring, session, origin);
             Log.Write($"녹화 시작: {Description}, GPU {adapter.Description1.Description}");

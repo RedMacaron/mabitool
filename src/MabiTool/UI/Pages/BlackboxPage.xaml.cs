@@ -124,7 +124,7 @@ public partial class BlackboxPage : Page
         OverlayButton.Opacity = !Player.IsPlaying || PlayerArea.IsMouseOver ? 1 : 0;
         if (Player.Position is not { } p) return;
         var day = p.LocalDateTime.Date == DateTime.Today ? "" : $"{p.LocalDateTime:M월 d일} ";
-        PositionText.Text = $"{day}{p.LocalDateTime:HH:mm:ss} ({Format(DateTimeOffset.Now - p)} 전)"
+        PositionText.Text = $"{day}{p.LocalDateTime:HH:mm:ss} ({Format(_app.Recorder.Now - p)} 전)"
             + (_app.Recorder.Ring.VideoChunks().LastOrDefault() is { } last ? $" / {last.EndTime.LocalDateTime:HH:mm:ss}" : "");
     }
 
@@ -234,7 +234,7 @@ public partial class BlackboxPage : Page
     public Task<string> QuickSaveAsync()
     {
         // 게임이 꺼져 있어도 마지막 녹화를 기준으로 저장할 수 있게 한다.
-        var end = _app.Recorder.IsRecording ? DateTimeOffset.Now
+        var end = _app.Recorder.IsRecording ? _app.Recorder.Now
             : _app.Recorder.Ring.VideoChunks().LastOrDefault()?.EndTime ?? DateTimeOffset.Now;
         return SaveAsync(end.AddSeconds(-Settings.ClipSeconds), end);
     }

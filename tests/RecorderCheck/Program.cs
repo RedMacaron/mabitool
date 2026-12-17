@@ -50,7 +50,7 @@ internal static class Program
             await Task.Delay(TimeSpan.FromSeconds(seconds));
             Console.WriteLine($"상태: {service.Status}");
             Console.WriteLine($"CPU: {(Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalSeconds / seconds:P1} (코어 1개 기준, 창 그리기 포함)");
-            var now = DateTimeOffset.UtcNow;
+            var now = service.Now;
             var watch = Stopwatch.StartNew();
             var files = await service.SaveAsync(now.AddSeconds(-15), now);
             Console.WriteLine($"최근 15초 저장: {watch.ElapsedMilliseconds}ms");

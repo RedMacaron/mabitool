@@ -19,6 +19,8 @@ public sealed class RecorderService : IDisposable
     public RecorderState State { get; private set; }
     public string Status { get; private set; } = "꺼짐";
     public bool IsRecording => _session is not null;
+    /// <summary>녹화된 조각의 시각과 비교할 때 쓰는 지금.</summary>
+    public DateTimeOffset Now => _session?.Now ?? DateTimeOffset.UtcNow;
 
     /// <summary>녹화 중일 때의 화면 크기, 초당 프레임 수, 놓친 프레임 수.</summary>
     public (string Resolution, int Fps, long Dropped)? Current => _session is { } session ? (session.Resolution, session.Fps, session.DroppedFrames) : null;
