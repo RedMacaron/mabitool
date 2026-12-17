@@ -28,6 +28,8 @@ public partial class App : Application
     public bool IsExiting { get; private set; }
     /// <summary>찾아 둔 새 버전. 없거나 아직 확인하지 않았으면 null.</summary>
     public AppRelease? NewRelease { get; private set; }
+    /// <summary>새 버전을 확인해 <see cref="NewRelease"/>가 정해졌을 때.</summary>
+    public event Action? UpdateChecked;
     internal Updater Updater = new();
     private bool _exitRequested;
     private long _unreportedDrops, _nextDropNotice;
@@ -111,7 +113,9 @@ public partial class App : Application
         var found = await Updater.FindNewerAsync();
         if (found is not null && found.Version != NewRelease?.Version)
             Notices.Add(FeatureLevel.Attention, $"새 버전({found.Version})이 나왔습니다. 설정에서 업데이트할 수 있습니다.");
-        return NewRelease = found;
+        NewRelease = found;
+        UpdateChecked?.Invoke();
+        return found;
     }
 
     /// <summary>저장 위치가 바뀌었을 때 녹화 서비스를 새로 만든다.</summary>

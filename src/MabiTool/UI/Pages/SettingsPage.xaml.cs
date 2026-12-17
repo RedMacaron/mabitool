@@ -44,6 +44,7 @@ public partial class SettingsPage : Page
             .Prepend(standard).ToArray();
         ShowAppearance();
         Appearance.Changed += ShowAppearance;
+        app.UpdateChecked += ShowUpdate; // 이 화면을 보고 있을 때 자동으로 찾아도 버튼이 바뀌게 한다.
 
         AddNumber(RingMinutesBox, "보관 시간", 1, 10080, () => Settings.RingMinutes, v => Settings.RingMinutes = v);
         AddNumber(RingCapacityBox, "최대 용량", 1, 100000, () => Settings.RingCapacityGb, v => Settings.RingCapacityGb = v);
